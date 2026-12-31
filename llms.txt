@@ -26,7 +26,7 @@ Namespace `Rasuvaeff\CircuitBreaker`.
   is still returned and fallback is not invoked.
 - `CircuitObserver` receives committed `CircuitTransition` events after storage
   commit. Observer exceptions never affect the call: they go to the optional
-  `observerErrorHandler` (discarded without one). A handler without an
+  `observerErrorHandler` (discarded without one; what the handler throws is discarded too). A handler without an
   observer throws `InvalidArgumentException`.
 - `CircuitSnapshotObserver extends CircuitObserver` adds
   `onSnapshot(string $breakerName, Metrics $metrics)`; it is fed ONLY by an

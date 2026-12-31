@@ -329,7 +329,7 @@ Pass a `CircuitObserver` to `CircuitBreaker` to receive committed
 `CircuitTransition` events without polling `metrics()`. An exception thrown by
 the observer never affects the protected call: it goes to
 `observerErrorHandler` when one is given (typically a logger call) and is
-discarded otherwise.
+discarded otherwise. An exception thrown by the handler itself is discarded too.
 
 `onTransition()` fires only on a state change, so a gauge fed by it has no
 series until the breaker first trips. Implement `CircuitSnapshotObserver` and

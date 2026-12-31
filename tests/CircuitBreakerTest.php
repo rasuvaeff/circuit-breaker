@@ -223,6 +223,20 @@ final class CircuitBreakerTest
         Assert::same($cb->state(), CircuitState::Open);
     }
 
+    public function aThrowingErrorHandlerNeitherReplacesTheResultNorKeepsTheProbeFromRunning(): void
+    {
+        $observer = Understudy::for(CircuitObserver::class);
+        when(fn() => $observer->onTransition(Arg::any()))->throws(new \RuntimeException('gauge down'));
+        $cb = $this->breaker(
+            observer: $observer,
+            observerErrorHandler: static fn(\Throwable $e, CircuitTransition $transition): never => throw new \RuntimeException('logger down'),
+        );
+        $cb->forceOpen();
+        $this->clock->advanceMs(3_600_000);
+
+        Assert::same($cb->call(static fn(): string => 'ok'), 'ok');
+    }
+
     public function errorHandlerWithoutObserverIsRejected(): void
     {
         Expect::exception(\InvalidArgumentException::class)
