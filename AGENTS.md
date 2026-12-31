@@ -197,14 +197,12 @@ provides a `redis:7-alpine` service container + `REDIS_HOST`, plus
 - `examples/` is part of the public contract: keep scripts runnable (self-skip
   scripts print a message and `exit(0)`, they don't fatal) and update
   `examples/README.md` when example usage changes.
-- **CI workflows are SHA-pinned.** Every `uses:` in `.github/workflows/*.yml`
-  references a 40-char commit SHA with a `# vN` trailing comment. Never revert
-  to floating `@vN` tags; updates go through Dependabot. Workflows carry
-  `permissions: { contents: read }` and `persist-credentials: false` on every
-  checkout. Verify with `zizmor --persona=auditor .github/` — no
-  `unpinned-uses`, `excessive-permissions`, or `artipacked` findings. (The
-  `redis` service container image is digest-pinned, mirroring
-  `rasuvaeff/bulkhead`.)
+- **CI steps live in [`rasuvaeff/ci`](https://github.com/rasuvaeff/ci).** The
+  workflows here keep the jobs, their names and the PHP matrix, and call
+  `rasuvaeff/ci/<action>@v1`. Fix a step there, not here. Job names are
+  required checks and `release.yml` looks them up: do not rename them. Any
+  other `uses:` must reference a 40-char commit SHA with a `# vN` comment.
+  Verify with `zizmor --persona=auditor .github/`.
 
 ## When you finish
 
