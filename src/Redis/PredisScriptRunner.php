@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Rasuvaeff\CircuitBreaker\Redis;
 
 use Predis\ClientInterface;
+use Predis\Response\ErrorInterface;
 use Predis\Response\ServerException;
 use Rasuvaeff\CircuitBreaker\CircuitScriptRunner;
 
@@ -26,21 +27,35 @@ final readonly class PredisScriptRunner implements CircuitScriptRunner
     #[\Override]
     public function run(string $script, array $keys, array $args): mixed
     {
+        /** @var mixed $reply */
+        $reply = $this->execute('EVALSHA', [sha1($script), count($keys), ...$keys, ...$args]);
+
+        if ($reply instanceof ErrorInterface && $reply->getErrorType() === 'NOSCRIPT') {
+            /** @var mixed $reply */
+            $reply = $this->execute('EVAL', [$script, count($keys), ...$keys, ...$args]);
+        }
+
+        if ($reply instanceof ErrorInterface) {
+            throw $reply instanceof ServerException ? $reply : new ServerException($reply->getMessage());
+        }
+
+        return $reply;
+    }
+
+    /**
+     * A client with `exceptions => false` returns the error instead of throwing it.
+     *
+     * @param list<int|string> $arguments
+     */
+    private function execute(string $command, array $arguments): mixed
+    {
         // createCommand/executeCommand are real ClientInterface methods; the
         // magic eval()/evalsha() @method annotations are not resolvable by
         // psalm across every supported predis release.
         try {
-            return $this->client->executeCommand(
-                $this->client->createCommand('EVALSHA', [sha1($script), count($keys), ...$keys, ...$args]),
-            );
+            return $this->client->executeCommand($this->client->createCommand($command, $arguments));
         } catch (ServerException $e) {
-            if ($e->getErrorType() !== 'NOSCRIPT') {
-                throw $e;
-            }
-
-            return $this->client->executeCommand(
-                $this->client->createCommand('EVAL', [$script, count($keys), ...$keys, ...$args]),
-            );
+            return $e;
         }
     }
 }
