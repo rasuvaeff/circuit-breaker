@@ -237,6 +237,22 @@ final class CircuitBreakerTest
         Assert::same($cb->call(static fn(): string => 'ok'), 'ok');
     }
 
+    public function aCallWithoutATransitionReachesNeitherTheObserverNorItsErrorHandler(): void
+    {
+        $handled = 0;
+        $observer = Understudy::for(CircuitObserver::class);
+        $cb = $this->breaker(
+            observer: $observer,
+            observerErrorHandler: static function (mixed ...$arguments) use (&$handled): void {
+                ++$handled;
+            },
+        );
+
+        Assert::same($cb->call(static fn(): string => 'ok'), 'ok');
+        Assert::same($handled, 0);
+        Assert::same(Understudy::calls(fn() => $observer->onTransition(Arg::any())), []);
+    }
+
     public function errorHandlerWithoutObserverIsRejected(): void
     {
         Expect::exception(\InvalidArgumentException::class)
