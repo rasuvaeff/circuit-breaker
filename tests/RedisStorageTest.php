@@ -130,6 +130,7 @@ final class RedisStorageTest
         Assert::instanceOf($transition, CircuitTransition::class);
         Assert::same($transition->from(), CircuitState::Closed);
         Assert::same($transition->to(), CircuitState::Open);
+        Assert::same($transition->occurredAt()->format('U.v'), '2.000');
     }
 
     public function serverTimeIsRequestedByDefaultAndCanBeDisabled(): void

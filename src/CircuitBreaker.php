@@ -362,7 +362,11 @@ final class CircuitBreaker implements CircuitBreakerInterface
         } catch (\Throwable $e) {
             $handler = $this->observerErrorHandler;
             if ($handler !== null) {
-                $handler($e, $transition);
+                try {
+                    $handler($e, $transition);
+                } catch (\Throwable) {
+                    // The transition is committed and the call has its outcome: a broken logger must not replace it.
+                }
             }
         }
     }
