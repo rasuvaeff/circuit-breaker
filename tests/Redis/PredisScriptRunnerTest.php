@@ -6,6 +6,7 @@ namespace Rasuvaeff\CircuitBreaker\Tests\Redis;
 
 use Predis\ClientInterface;
 use Predis\Command\RawCommand;
+use Predis\Response\Error;
 use Predis\Response\ServerException;
 use Rasuvaeff\CircuitBreaker\Redis\PredisScriptRunner;
 use Rasuvaeff\Understudy\Arg;
@@ -78,7 +79,33 @@ final class PredisScriptRunnerTest
         $runner->run('return 1', ['cb:svc'], []);
     }
 
-    private function client(mixed $reply, ?string $evalshaError = null): ClientInterface
+    /**
+     * A client with `exceptions => false` returns errors instead of throwing.
+     */
+    public function aReturnedNoscriptErrorFallsBackToEval(): void
+    {
+        $client = $this->client(reply: 'allowed', evalshaReply: new Error('NOSCRIPT No matching script. Please use EVAL.'));
+
+        Assert::same((new PredisScriptRunner($client))->run('return 1', ['cb:svc'], [1]), 'allowed');
+        Assert::same($this->executedCommands($client)[1], ['EVAL', ['return 1', 1, 'cb:svc', 1]]);
+    }
+
+    public function aReturnedErrorIsThrownWithoutRerun(): void
+    {
+        $client = $this->client(reply: 'allowed', evalshaReply: new Error('ERR boom'));
+        $thrown = null;
+
+        try {
+            (new PredisScriptRunner($client))->run('return 1', ['cb:svc'], []);
+        } catch (ServerException $e) {
+            $thrown = $e->getMessage();
+        }
+
+        Assert::same($thrown, 'ERR boom');
+        Assert::same(count($this->executedCommands($client)), 1);
+    }
+
+    private function client(mixed $reply, ?string $evalshaError = null, ?Error $evalshaReply = null): ClientInterface
     {
         $client = Understudy::for(ClientInterface::class);
         when(fn() => $client->createCommand(Arg::any(), Arg::any()))
@@ -87,7 +114,7 @@ final class PredisScriptRunnerTest
         $eval = fn() => $client->executeCommand(Arg::which('getId', 'EVAL'));
 
         if ($evalshaError === null) {
-            when($evalsha)->returns($reply);
+            when($evalsha)->returns($evalshaReply ?? $reply);
         } else {
             when($evalsha)->throws(new ServerException($evalshaError));
         }
